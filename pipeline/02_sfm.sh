@@ -1,6 +1,10 @@
 #!/usr/bin/env bash
 # Structure-from-motion with COLMAP: camera poses + sparse cloud, undistorted for training.
-# Usage: pipeline/02_sfm.sh <scene>   (env: MAPPER=incremental|global)
+# Usage: pipeline/02_sfm.sh <scene>   (env: MAPPER=incremental|global, VOCAB_TREE=path)
+# Loop detection (matching places seen again later, or in another clip) needs a
+# COLMAP vocabulary tree; by default data/colmap/vocab_tree_faiss_flickr100K_words32K.bin from
+# https://github.com/colmap/colmap/releases/tag/3.11.1 (see pipeline/README.md). Without it,
+# frames are matched only with their neighbours in time.
 set -euo pipefail
 
 if [[ $# -ne 1 ]]; then
@@ -10,6 +14,7 @@ fi
 
 SCENE="$1"
 MAPPER="${MAPPER:-incremental}"
+VOCAB_TREE="${VOCAB_TREE:-$(cd "$(dirname "$0")/.." && pwd)/data/colmap/vocab_tree_faiss_flickr100K_words32K.bin}"
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 DIR="$ROOT/data/$SCENE"
 INPUT="$DIR/input"
@@ -27,10 +32,17 @@ colmap feature_extractor \
   --ImageReader.single_camera 1 \
   --ImageReader.camera_model OPENCV
 
-echo "[2/4] Sequential matching (video) with loop detection"
+LOOP=()
+if [[ -f "$VOCAB_TREE" ]]; then
+  LOOP=(--SequentialMatching.loop_detection 1 --SequentialMatching.vocab_tree_path "$VOCAB_TREE")
+  echo "[2/4] Sequential matching (video) with loop detection"
+else
+  echo "[2/4] Sequential matching (video) — no vocab tree at $VOCAB_TREE: loop detection off" >&2
+fi
 colmap sequential_matcher \
   --database_path "$WORK/database.db" \
-  --SequentialMatching.overlap 15
+  --SequentialMatching.overlap 15 \
+  ${LOOP[@]+"${LOOP[@]}"} # (empty-array safe on macOS bash 3.2)
 
 echo "[3/4] Mapping ($MAPPER)"
 if [[ "$MAPPER" == "global" ]]; then
