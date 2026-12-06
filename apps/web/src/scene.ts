@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { SparkRenderer, SplatMesh } from "@sparkjsdev/spark";
 import type { Vec3 } from "./content";
+import { clampToBounds, type Bounds } from "./bounds";
 
 const DEFAULT_SPLAT = "https://sparkjs.dev/assets/splats/butterfly.spz";
 
@@ -16,6 +17,8 @@ export class ChurchScene {
   readonly renderer: THREE.WebGLRenderer;
   readonly controls: OrbitControls;
   splat?: SplatMesh;
+  /** When set, camera and orbit target are kept inside (interior only, see bounds.ts). */
+  bounds?: Bounds;
 
   private flight?: {
     from: CameraPose;
@@ -169,6 +172,10 @@ export class ChurchScene {
       if (t === 1) this.flight = undefined;
     }
     this.controls.update();
+    if (this.bounds && !this.flight) {
+      clampToBounds(this.camera.position, this.bounds);
+      clampToBounds(this.controls.target, this.bounds);
+    }
     for (const fn of this.beforeFrameListeners) fn();
     this.renderer.render(this.scene, this.camera);
     for (const fn of this.frameListeners) fn();

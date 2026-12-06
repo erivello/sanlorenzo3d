@@ -1,6 +1,7 @@
 import { Color, Fog } from "three";
 import { site } from "./exterior";
 import type { Ground } from "./ground";
+import type { Bounds } from "./bounds";
 import type { CameraPose, ChurchScene } from "./scene";
 import type { Vec3 } from "./content";
 import { dirOf, type Pano, type StreetView } from "./streetview";
@@ -29,6 +30,8 @@ const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 export class Modes {
   mode: Mode = "interior";
+  /** Walkable volume of the church, enforced only in interior mode. */
+  interiorBounds?: Bounds;
   private busy = false;
 
   constructor(
@@ -174,6 +177,7 @@ export class Modes {
     if (this.tiles) this.tiles.visible = outside;
     if (this.street) this.street.visible = outside;
     this.world.setClipping(outside ? 1 : 0.01, outside ? 40000 : 1000);
+    this.world.bounds = outside ? undefined : this.interiorBounds;
     this.syncOverlays();
   }
 
