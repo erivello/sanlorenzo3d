@@ -1,5 +1,6 @@
 import "./style.css";
 import { pois } from "./content";
+import { parseBounds } from "./bounds";
 import { VillageBoundary, initialBoundary, type BoundaryFeature } from "./boundary";
 import { BoundaryEditor } from "./boundaryEditor";
 import { HouseNames } from "./houses";
@@ -25,7 +26,19 @@ const updateInsets = () => {
 };
 new ResizeObserver(updateInsets).observe(panel);
 window.addEventListener("resize", updateInsets);
-const interiorOverview: CameraPose = world.pose();
+const interiorOverview: CameraPose = parsePose(import.meta.env.VITE_INTERIOR_POSE) ?? world.pose();
+world.setPose(interiorOverview);
+
+/** "px,py,pz,tx,ty,tz" → pose; undefined (with a warning) if malformed. */
+function parsePose(value?: string): CameraPose | undefined {
+  if (!value) return undefined;
+  const n = value.split(",").map(Number);
+  if (n.length !== 6 || n.some((v) => !Number.isFinite(v))) {
+    console.warn(`VITE_INTERIOR_POSE ignored: expected 6 comma-separated numbers, got "${value}"`);
+    return undefined;
+  }
+  return { position: [n[0], n[1], n[2]], target: [n[3], n[4], n[5]] };
+}
 const loading = document.getElementById("loading")!;
 const notice = document.getElementById("notice")!;
 
@@ -67,6 +80,7 @@ if (import.meta.env.VITE_TERRAIN === "google" && apiKey) {
   select.onchange = () => terrain!.setImagery(imagery.find((i) => i.id === select.value)!);
 }
 modes = new Modes(world, interiorOverview, tiles);
+modes.interiorBounds = world.bounds = parseBounds(import.meta.env.VITE_INTERIOR_BOUNDS);
 if (!tiles) document.body.dataset.exterior = "off";
 
 setupTour(world, pois, interiorOverview);
